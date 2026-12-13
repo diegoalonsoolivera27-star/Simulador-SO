@@ -117,4 +117,7 @@ public:
     }
 
     int memoriaTotal() const { return total; }
+    const vector<Bloque>& obtenerBloques() const {
+        return bloques;
+    }
 };
