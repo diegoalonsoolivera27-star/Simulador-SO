@@ -88,6 +88,6 @@ inline config leerConfig(){
     return c;
 }
 
-string pts(const Proceso& p){ //convierte el proceso a la cadena de tecto "proceso to string"
+inline string pts(const Proceso& p){ //convierte el proceso a la cadena de tecto "proceso to string"
     return "[" + to_string(p.id) + "," + to_string(p.tamano) + "," + to_string(p.cuanto) + "]";
 }
