@@ -9,6 +9,14 @@ struct Bloque{
     int tam; // tamaño del bloque(potencia de 2)
     Proceso p; // proceso que lo ocupa
 };
+struct BloqueVisual {
+    int direccion;
+    int tamano;
+    bool ocupado;
+    int idProceso;
+    int tamanoSolicitado;
+    int cuantoRestante;
+};// Estructura para representar los bloques de memoria en la interfaz gráfica.
 
 class Buddy : public Memoria{
     private:
@@ -109,4 +117,64 @@ class Buddy : public Memoria{
             }
             return s;    
         }
+        bool planificar(int tamano, int& direccion,int& tamanoOrigen, int& tamanoDestino) const
+        {
+            int k = orden(max(tamano, SPLIT_MIN));
+            int j = k;
+
+            while (j <= ordenMax && libres[j].empty()) {
+                j++;
+            }
+
+            if (j > ordenMax) {
+                return false;
+            }
+
+            direccion = libres[j].back();
+            tamanoOrigen = 1 << j;
+            tamanoDestino = 1 << k;
+
+            return true;
+        }// Busca el bloque libre adecuado y calcula cómo se dividirá,
+        // sin modificar la memoria, para mostrar las divisiones gráficamente.
+        vector<BloqueVisual> bloquesVisuales() const{
+            vector<BloqueVisual> resultado;
+
+            for (const auto& par : ocupados) {
+
+                const Bloque& b = par.second;
+
+                resultado.push_back({
+                    b.dir,
+                    b.tam,
+                    true,
+                    b.p.id,
+                    b.p.tamano,
+                    b.p.cuanto
+                });
+            }
+
+            for (int i = 0; i <= ordenMax; i++) {
+
+                for (int dir : libres[i]) {
+
+                    resultado.push_back({
+                        dir,
+                        1 << i,
+                        false,
+                        0,
+                        0,
+                        0
+                    });
+                }
+            }
+
+            sort(resultado.begin(), resultado.end(),
+                [](const BloqueVisual& a, const BloqueVisual& b) {
+                    return a.direccion < b.direccion;
+                });
+
+            return resultado;
+        }// Obtiene los bloques libres y ocupados ordenados por dirección
+        // para representarlos en la barra de memoria de la interfaz gráfica.
 };
