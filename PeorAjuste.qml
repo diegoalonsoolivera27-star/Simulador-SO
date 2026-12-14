@@ -18,6 +18,15 @@ Item {
 
     // Estado de la simulación
     property bool simulacionActiva: false
+    property bool mostrarEstadisticas: false
+    property int cicloActual: 0
+    property int intervaloActual: 0
+    property var estadisticas: null
+
+    function formatoPromedio(valor) {
+        return valor === undefined || valor === null
+                ? "Sin datos" : Number(valor).toFixed(1) + " unidades de tiempo"
+    }
 
     // Zoom de la memoria
     property real zoomMemoria: 1.0
@@ -101,6 +110,10 @@ Item {
 
     // Inicializar la memoria vacía
     function inicializarMemoria(total) {
+        mostrarEstadisticas = false
+        cicloActual = 0
+        intervaloActual = 0
+        estadisticas = null
         memoriaTotal = total
         memoriaLibre = total
 
@@ -129,6 +142,12 @@ Item {
     // Detener la representación
     function finalizarSimulacion() {
         simulacionActiva = false
+        mostrarEstadisticas = true
+        Qt.callLater(function() {
+            var f = contenido.contentItem
+            if (f && f.contentY !== undefined)
+                f.contentY = Math.max(0, f.contentHeight - f.height)
+        })
     }
 
     // Actualizar los bloques recibidos de C++
@@ -182,6 +201,11 @@ Item {
 
     // Recibir el estado completo de C++
     function actualizarEstado(estado) {
+        cicloActual = estado.ciclo
+        intervaloActual = estado.intervaloMS
+        if (estado.estadisticas !== undefined)
+            estadisticas = estado.estadisticas
+
         memoriaTotal = estado.memoriaTotal
         memoriaLibre = estado.memoriaLibre
 
@@ -203,7 +227,7 @@ Item {
         property string tipo: ""
 
         Layout.fillWidth: true
-        Layout.preferredHeight: 85
+        Layout.preferredHeight: 155
         Layout.preferredWidth: 0
 
         radius: 12
@@ -217,6 +241,8 @@ Item {
 
             Text {
                 text: titulo
+                width: parent.width
+                wrapMode: Text.WordWrap
                 font.pixelSize: 13
             }
 
@@ -241,8 +267,10 @@ Item {
                         return mensajeVacio
 
                     if (tipo === "atendido")
-                        return "Quantum restante: " +
-                               proceso.cuanto
+                        return "Tamaño: " + proceso.tamano + " KB" +
+                               "\nQuantum anterior: " + proceso.quantumAnterior +
+                               "\nQuantum utilizado: " + proceso.quantumUtilizado +
+                               "\nQuantum restante: " + proceso.cuanto
 
                     if (tipo === "terminado")
                         return "Tamaño: " +
@@ -272,8 +300,15 @@ Item {
             spacing: 10
 
             Label {
-                text: "Administración de memoria - Peor Ajuste"
+                text: "Peor Ajuste - Round Robin"
                 font.pixelSize: 22
+                Layout.alignment: Qt.AlignHCenter
+            }
+
+            Label {
+                text: "Administración de memoria y planificación de procesos."
+                font.pixelSize: 14
+                color: "#777777"
                 Layout.alignment: Qt.AlignHCenter
             }
 
@@ -344,6 +379,12 @@ Item {
                     text: "Estado de la memoria"
                     font.pixelSize: 18
                     Layout.fillWidth: true
+                }
+
+                Label {
+                    text: "Ciclo: " + cicloActual
+                    font.pixelSize: 14
+                    Layout.rightMargin: 12
                 }
 
                 Label {
@@ -543,7 +584,7 @@ Item {
                 }
 
                 TarjetaProceso {
-                    titulo: "Último proceso atendido"
+                    titulo: "Último proceso atendido por Round Robin"
                     proceso: procesoAtendido
                     mensajeVacio: "Sin procesos atendidos"
                     tipo: "atendido"
@@ -652,7 +693,7 @@ Item {
             }
 
             Label {
-                text: "Velocidad de la simulación"
+                text: "Velocidad de la simulación: " + intervaloActual + " ms"
                 font.pixelSize: 14
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: 4
@@ -684,6 +725,100 @@ Item {
                     onClicked: peorAjusteController.speedUp()
                 }
             }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: resumenEstadisticas.implicitHeight + 28
+                visible: mostrarEstadisticas
+                radius: 12
+                color: "#fafafa"
+                border.color: "#cccccc"
+
+                ColumnLayout {
+                    id: resumenEstadisticas
+                    anchors.fill: parent
+                    anchors.margins: 14
+                    spacing: 10
+
+                    Label {
+                        text: "Estadísticas finales"
+                        font.pixelSize: 20
+                        font.bold: true
+                        Layout.alignment: Qt.AlignHCenter
+                    }
+
+                    Label {
+                        text: "Simulación finalizada · Ciclo " + cicloActual
+                        color: "#777777"
+                        Layout.alignment: Qt.AlignHCenter
+                    }
+
+                    GridLayout {
+                        columns: 2
+                        Layout.fillWidth: true
+                        columnSpacing: 10
+                        rowSpacing: 10
+
+                        Repeater {
+                            model: [
+                                { titulo: "Procesos generados", valor: estadisticas && estadisticas.generados !== undefined ? String(estadisticas.generados) : "Sin datos" },
+                                { titulo: "Procesos terminados", valor: estadisticas && estadisticas.terminados !== undefined ? String(estadisticas.terminados) : "Sin datos" },
+                                { titulo: "Respuesta promedio", valor: estadisticas && estadisticas.terminados > 0 ? formatoPromedio(estadisticas.respuestaPromedio) : "Sin procesos terminados" },
+                                { titulo: "Retorno promedio", valor: estadisticas && estadisticas.terminados > 0 ? formatoPromedio(estadisticas.retornoPromedio) : "Sin procesos terminados" },
+                                { titulo: "Memoria libre", valor: memoriaLibre + " KB" },
+                                { titulo: "Memoria ocupada", valor: (memoriaTotal - memoriaLibre) + " KB" }
+                            ]
+
+                            delegate: Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 0
+                                Layout.preferredHeight: 65
+                                radius: 10
+                                color: "white"
+                                border.color: "#dddddd"
+
+                                Column {
+                                    anchors.centerIn: parent
+                                    spacing: 5
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: modelData.titulo
+                                        font.pixelSize: 12
+                                    }
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: modelData.valor
+                                        font.pixelSize: 17
+                                        font.bold: true
+                                        color: "#0753b5"
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Label {
+                        text: "Ocupación final: " + (memoriaTotal > 0
+                              ? (100 * (memoriaTotal - memoriaLibre) / memoriaTotal).toFixed(1)
+                              : "0.0") + "%"
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 12
+                        radius: 6
+                        color: "#b0b0b0"
+                        clip: true
+                        Rectangle {
+                            width: memoriaTotal > 0 ? parent.width * (memoriaTotal - memoriaLibre) / memoriaTotal : 0
+                            height: parent.height
+                            radius: 6
+                            color: "#0753b5"
+                        }
+                    }
+                }
+            }
+
         }
     }
 }
