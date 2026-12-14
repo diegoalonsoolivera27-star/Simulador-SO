@@ -47,7 +47,7 @@ public:
     ~PeorAjusteController();
 
     Q_INVOKABLE void iniciarSimulacion(int memoriaTotal, int tamMaxPro,
-        int cuantoMaxPro, int cuantoSistema, int velocidadMS);
+                                       int cuantoMaxPro, int cuantoSistema, int velocidadMS);
     Q_INVOKABLE void finalizarSimulacion();
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void speedUp();
@@ -60,3 +60,4 @@ signals:
     void estadoActualizado(QVariantMap estado);
     void historialActualizado(int numeroCiclo, QString descripcion);
 };
+
